@@ -48,10 +48,11 @@
   .bandeau-ligne { padding: 7px var(--s4); display: flex; flex-wrap: wrap;
                    align-items: center; justify-content: center; gap: var(--s1) var(--s6); }
   #local { margin: 0; font-size: 12px; font-weight: 700; }
-  #exemple-btn { flex: 0 0 auto; height: 26px; padding: 0 12px; font-size: 12px; font-weight: 600;
-                 background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.55);
-                 border-radius: var(--radius); cursor: pointer; box-shadow: none; }
-  #exemple-btn:hover:not(:disabled) { background: rgba(255,255,255,.16); border-color: #fff; filter: none; }
+  #exemples { margin: 0; font-size: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--s2); }
+  #exemples button { flex: 0 0 auto; height: 26px; padding: 0 10px; font-size: 12px;
+                     background: transparent; color: #fff; box-shadow: none; cursor: pointer;
+                     border: 1px solid rgba(255,255,255,.55); border-radius: var(--radius); }
+  #exemples button:hover { background: rgba(255,255,255,.14); border-color: #fff; filter: none; }
   @media (max-width: 560px) { #bandeau { margin-top: calc(-1 * var(--s5)); } }
 
   .carte { background: var(--surface); border: 1px solid var(--border);
@@ -192,7 +193,7 @@
 
 <div id="bandeau"><div class="bandeau-ligne">
   <p id="local">Your PDF is not uploaded to any server: the 3D model is decoded in your browser.</p>
-  <button id="exemple-btn" type="button" title="A public-domain sample 3D PDF — decoded in your browser">Open a free sample 3D PDF</button>
+  <p id="exemples"><span>No file at hand? Open an example:</span><button class="exemple" data-url="./examples/sample.pdf" data-nom="sample.pdf">Sample part</button></p>
 </div></div>
 
 <main>
@@ -303,13 +304,18 @@
     document.addEventListener('DOMContentLoaded', function () {
       var inp = document.getElementById('fichier');
       if (inp) inp.addEventListener('change', function (e) { if (e.target.files[0]) take(e.target.files[0]); });
-      var ex = document.getElementById('exemple-btn');
-      if (ex) ex.addEventListener('click', function () {
-        ex.disabled = true;
-        fetch('./examples/sample.pdf').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
-          .then(function (b) { take(new File([b], 'sample.pdf', { type: 'application/pdf' })); })
-          .catch(function (e) { toLog('Could not load the sample: ' + e); })
-          .finally(function () { ex.disabled = false; });
+      // An example is downloaded, then opened as if it had been dropped (OpenSW).
+      document.querySelectorAll('button.exemple').forEach(function (b) {
+        b.addEventListener('click', async function () {
+          try {
+            var r = await fetch(b.dataset.url);
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            var dt = new DataTransfer();
+            dt.items.add(new File([await r.blob()], b.dataset.nom, { type: 'application/pdf' }));
+            if (inp) { inp.files = dt.files; inp.dispatchEvent(new Event('change')); }
+            else take(new File([await r.blob()], b.dataset.nom, { type: 'application/pdf' }));
+          } catch (e) { toLog('Could not load the example: ' + e); }
+        });
       });
     });
   })();
