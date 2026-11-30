@@ -368,9 +368,14 @@ async function open(file) {
 // Drop zone + picker
 const depot = $('depot');
 $('fichier').addEventListener('change', (e) => { if (e.target.files[0]) open(e.target.files[0]); });
-['dragenter', 'dragover'].forEach(ev => depot.addEventListener(ev, (e) => { e.preventDefault(); depot.classList.add('survol'); }));
-['dragleave', 'drop'].forEach(ev => depot.addEventListener(ev, (e) => { e.preventDefault(); depot.classList.remove('survol'); }));
-depot.addEventListener('drop', (e) => { const f = e.dataTransfer?.files?.[0]; if (f) open(f); });
+['dragenter', 'dragover'].forEach(ev => depot.addEventListener(ev, () => depot.classList.add('survol')));
+['dragleave', 'drop'].forEach(ev => depot.addEventListener(ev, () => depot.classList.remove('survol')));
+// Intercept PDFs only: a PDF dropped anywhere on the page is handled here (so
+// the browser doesn't just open it); any other file keeps normal behaviour.
+const isPdf = (f) => !!f && (/\.pdf$/i.test(f.name) || f.type === 'application/pdf');
+const dragIsPdf = (e) => { const it = e.dataTransfer?.items; return !!it && [...it].some(i => i.kind === 'file' && i.type === 'application/pdf'); };
+window.addEventListener('dragover', (e) => { if (dragIsPdf(e)) e.preventDefault(); });
+window.addEventListener('drop', (e) => { const f = e.dataTransfer?.files?.[0]; if (!isPdf(f)) return; e.preventDefault(); open(f); });
 $('anno').addEventListener('change', (e) => { if (bytes) load(+e.target.value); });
 $('vue-recadrer').addEventListener('click', fit);
 $('mode-fil').addEventListener('click', (e) => { wire = !wire; e.currentTarget.classList.toggle('choisi', wire); group?.traverse(o => { if (o.material) o.material.wireframe = wire; }); });
