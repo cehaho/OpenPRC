@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright (C) 2026 Emilien-Etadam
 //! PDF 3D → maillage et noms de nœuds, sans rendu.
 //! L'application hôte affiche le résultat. Le PDF est lu par ce moteur
 //! (objets, flux 3D), sans bibliothèque PDF externe.

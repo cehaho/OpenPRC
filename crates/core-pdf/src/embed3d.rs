@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright (C) 2026 Emilien-Etadam
 //! PDF d'une page qui porte un modèle 3D dans une annotation « 3D »
 //! classique (ISO 32000-1 §13.6), lue par Acrobat et par les lecteurs
 //! mobiles — la mise en page de STEPtoPDF3D : A4 paysage, vue par défaut

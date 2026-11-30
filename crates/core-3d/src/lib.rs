@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright (C) 2026 Emilien-Etadam
 pub mod geom;
 pub mod prc;
 #[rustfmt::skip] // table générée, une entrée par ligne

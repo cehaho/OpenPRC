@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright (C) 2026 Emilien-Etadam
 //! Géométrie exacte (section 3, PRC_TYPE_ASM_FileStructureGeometry) :
 //! contextes topologiques et corps B-rep (ISO 14739-1 §8.3.8, §8.9), lus
 //! comme libA3DLIBS. Les entités partagées sont désignées par des pointeurs :

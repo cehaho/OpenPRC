@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright (C) 2026 Emilien-Etadam
 //! Pont WebAssembly d'OpenPRC.
 //!
 //! Décode le modèle 3D (PRC ou U3D, ECMA-363 / ISO 14739) embarqué dans un PDF

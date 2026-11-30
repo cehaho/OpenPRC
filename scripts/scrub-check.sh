@@ -9,6 +9,7 @@ cd "$(dirname "$0")/.."
 # (Clause numbers like 8.4.10.2 and PRC format hex constants are expected and
 #  are not matched here; we target real internal markers only.)
 patterns=(
+  'Emilien|Etadam|etadam\.com'       # author name / company / email must not appear
   'LicenseRef-Etadam-Proprietaire'   # proprietary header must be gone
   'Réf &[[:space:]]*client'          # client reference fixtures
   'Projest'                          # internal project-sync system

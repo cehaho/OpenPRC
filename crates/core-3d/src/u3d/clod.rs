@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright (C) 2026 Emilien-Etadam
 //! Générateur de maillage CLOD (ECMA-363 9.6.1) : déclaration, maillage de
 //! base et continuations progressives (fractionnements de sommets).
 //!

@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright (C) 2026 Emilien-Etadam
 //! Lecteur minimal d'objets PDF (ISO 32000-1 §7.3, §7.5.7) : objets en
 //! clair et flux d'objets compressés, résolution des références. Sert à lire
 //! les vues 3D (§13.6.4), rangées le plus souvent dans des flux d'objets.

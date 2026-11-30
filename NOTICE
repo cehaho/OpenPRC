@@ -1,29 +1,23 @@
-OpenPRC — NOTICE
+openPRC — reading the 3D model embedded in a PDF (PRC / U3D)
 
-OpenPRC is free software under the GNU Affero General Public License,
-version 3 or later (see the LICENSE file).
-Copyright (C) 2026 Emilien-Etadam.
+The PRC and U3D decoders are written from the public format specifications:
+ISO 14739-1 (PRC) and ECMA-363, 4th edition ("Universal 3D"). Facts about a
+file format are not protectable; the code expressing them is. This is a
+clean-room implementation: the repository contains no code decompiled or
+copied from any third-party 3D-PDF reader. Interoperability work, written by
+the author from the specifications above.
 
+Where ECMA-363 is silent, the U3D decoder follows the documented behaviour of
+Intel's reference U3D library (Apache License 2.0).
 
-Provenance
-==========
-The PRC and U3D decoders were written from the public format
-specifications: ISO 14739-1 (PRC) and ECMA-363, 4th edition
-("Universal 3D"). They are a clean-room implementation. This repository
-contains no code decompiled or copied from any third-party 3D-PDF
-reader. Where ECMA-363 is silent, the U3D decoder follows the
-documented behaviour of Intel's reference U3D library (Apache License
-2.0).
-
-The code was extracted by its sole author from a larger private
-codebase and relicensed, by the author as copyright holder, under the
-AGPL-3.0-or-later for this project.
+openPRC is free software under the GNU Affero General Public License v3.0 only
+(AGPL-3.0-only); see the LICENSE file.
 
 
 Third-party components
 ======================
-OpenPRC is built with the following Rust crates, each under its own
-permissive license (MIT and/or Apache-2.0), compatible with the AGPL:
+Built with the following Rust crates, each under its own permissive license
+(MIT and/or Apache-2.0), compatible with the AGPL:
 
   flate2, miniz_oxide ....... MIT OR Apache-2.0
   spade ..................... MIT OR Apache-2.0
@@ -34,3 +28,10 @@ permissive license (MIT and/or Apache-2.0), compatible with the AGPL:
 
 The web demo (web/) loads three.js (MIT License) from a CDN at runtime.
 three.js is not redistributed in this repository.
+
+
+Trademarks
+==========
+PDF3D is a registered trademark of Visual Technology Services Ltd. PRC, U3D
+and Adobe Acrobat are trademarks of their respective owners. This project is
+not affiliated with, endorsed by, or derived from any of them.

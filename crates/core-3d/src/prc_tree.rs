@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright (C) 2026 Emilien-Etadam
 //! Lecture exacte de la section arbre (PRC_TYPE_ASM_FileStructureTree,
 //! ISO 14739-1 §8.3.6 à §8.3.11) : définitions de pièce et leurs éléments de
 //! représentation, puis occurrences de produit (pièce, prototype, fils,

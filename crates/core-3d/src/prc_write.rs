@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright (C) 2026 Emilien-Etadam
 //! Écriture d'un fichier PRC maillé (ISO 14739-1) : un corps par élément
 //! `PolyBrepModel`, ses triangles en tessellation non compressée (172),
 //! couleurs par matériau et style.

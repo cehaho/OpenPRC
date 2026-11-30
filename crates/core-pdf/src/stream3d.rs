@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright (C) 2026 Emilien-Etadam
 //! Extraction des flux 3D (`/Type /3D`, sous-type `/PRC` ou `/U3D`) depuis les bruts du PDF.
 //!
 //! Un PDF 3D range le modèle dans un objet `<</... /Length N /Type /3D /Subtype /PRC ...>>stream`.

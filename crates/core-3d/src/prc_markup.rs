@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright (C) 2026 Emilien-Etadam
 //! Tessellations d'annotation (PRC_TYPE_TESS_Markup, ISO 14739-1 §8.8.8) :
 //! cotes, notes et symboles dessinés par une suite d'entités. Chaque entité
 //! a deux codes obligatoires (type et nombre de codes internes, puis nombre

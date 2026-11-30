@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright (C) 2026 Emilien-Etadam
 //! Tessellation PRC ISO 14739 (bitstream MSB d'abord).
 //!
 //! Le flux 3D d'un PDF est un fichier PRC : en-tête non compressé, puis des

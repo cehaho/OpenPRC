@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright (C) 2026 Emilien-Etadam
 //! Suivi des traitements rangé dans le PDF lui-même, par mise à jour
 //! incrémentale (ISO 32000-1 §7.5.6) : le fichier d'origine est recopié
 //! octet pour octet, puis suivi d'un flux qui porte les données, du

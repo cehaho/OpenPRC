@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright (C) 2026 Emilien-Etadam
 //! Flux de bits U3D (ECMA-363 4e éd., clause 10 et annexe A) : valeurs
 //! brutes et valeurs compressées par codage arithmétique.
 //!

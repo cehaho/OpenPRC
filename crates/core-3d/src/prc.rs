@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright (C) 2026 Emilien-Etadam
 //! Conteneur PRC (en-tête, versions et sections zlib) et maillage décodé.
 //!
 //! Les sections sont lues par `prc_iso` (ISO 14739-1) : globales, arbre,

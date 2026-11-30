@@ -10,14 +10,12 @@ server, no upload.
 > Clean-room decoders, written from the public specifications. See
 > [`NOTICE`](NOTICE) for provenance and third-party credits.
 
-## Scope — parity with Acrobat's 3D view, no more
+## What it does
 
-| Supported | Out of scope (by design) |
-|---|---|
-| Display stored tessellation (PRC + U3D) | STEP / CAD **export** |
-| Part tree, named views, cross-sections | Exact B-rep re-meshing |
-| Render modes, per-part colours | SOLIDWORKS (`.sldprt`) import |
-| | Technical drawings / dimensioning |
+Like Adobe Acrobat's 3D view, OpenPRC displays the 3D model stored in a PDF —
+the tessellation of a PRC or U3D stream — with its part tree, named views,
+cross-sections, render modes and per-part colours. Decoding runs entirely in
+the browser via WebAssembly: no server, no upload.
 
 ## Live demo
 
@@ -69,4 +67,5 @@ web/             static demo (GitHub Pages)
 
 ## License
 
-[AGPL-3.0-or-later](LICENSE). © 2026 Emilien-Etadam.
+openPRC is free software under the GNU Affero General Public License v3.0 only
+(AGPL-3.0-only); see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).

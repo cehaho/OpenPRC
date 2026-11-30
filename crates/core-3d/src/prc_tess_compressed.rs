@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright (C) 2026 Emilien-Etadam
 //! Tessellation 3D fortement compressée (`PRC_TYPE_TESS_3D_Compressed`, type 173).
 //!
 //! Les sommets sont des entiers quantifiés par la tolérance. Le premier triangle

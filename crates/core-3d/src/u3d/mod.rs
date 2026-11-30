@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright (C) 2026 Emilien-Etadam
 //! Lecture d'un fichier U3D (ECMA-363 4e éd., « Universal 3D ») : blocs,
 //! graphe de scène (nœuds groupe et modèle), maillages CLOD, shaders et
 //! matériaux.

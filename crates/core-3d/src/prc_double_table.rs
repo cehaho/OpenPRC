@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright (C) 2026 Emilien-Etadam
 //! Table ISO 14739 des doubles PRC (acofdoe, 2077 entrées, little-endian).
 //! Générée depuis PRCdouble.cc (asymptote). Ne pas éditer à la main.
 

@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright (C) 2026 Emilien-Etadam
 //! Format binaire du modèle pour la page du lecteur (P3D1).
 
 use crate::Pdf3dModel;

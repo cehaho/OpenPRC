@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright (C) 2026 Emilien-Etadam
 //! Flux 3D U3D (ECMA-363) → modèle affichable : une instance de maillage
 //! par chemin de nœuds jusqu'à la racine, placée dans la scène, colorée par
 //! la couleur diffuse du matériau de son shader.

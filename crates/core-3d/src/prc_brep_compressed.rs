@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright (C) 2026 Emilien-Etadam
 //! B-rep compressé (PRC_TYPE_TOPO_BrepDataCompress, type 156, ISO 14739-1
 //! §8.9.21), lu comme libA3DLIBS (FUN_00b89c2c → FUN_00b74748). Les faces
 //! sont rangées par coque ; une face « iso » est bornée par quatre courbes

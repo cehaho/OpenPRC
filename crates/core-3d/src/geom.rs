@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright (C) 2026 Emilien-Etadam
 //! Calcul géométrique commun (f64) : vecteurs 3D et matrices 4×4 rangées
 //! par colonnes, comme en PRC et en STEP. Les opérations gardent l'ordre
 //! de calcul des copies qu'elles remplacent : résultats identiques au bit
