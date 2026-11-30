@@ -302,19 +302,12 @@ let renderer = null, scene = null, camera = null, controls = null, group = null,
 
 function makeRenderer() {
   view.width = view.clientWidth || 800; view.height = view.clientHeight || 560;
+  // Request WebGL1 only — exactly like OpenSW. On a GPU where WebGL2 is
+  // blocklisted, merely *asking* for 'webgl2' poisons the whole document in
+  // Firefox and even WebGL1 is then refused. Three.js r160 runs fine on WebGL1.
   const attrs = { antialias: true, alpha: true, failIfMajorPerformanceCaveat: false, powerPreference: 'default' };
-  // Try WebGL2 on the page canvas first.
-  let gl = view.getContext('webgl2', attrs);
-  if (!gl) {
-    // In Firefox a canvas that was asked for 'webgl2' and failed will NOT then
-    // give 'webgl' (WebGL1). So move to a FRESH canvas and ask only for WebGL1
-    // — exactly what OpenSW does, and it renders in this same browser.
-    const fresh = document.createElement('canvas');
-    fresh.id = 'vue'; fresh.width = view.width; fresh.height = view.height;
-    view.replaceWith(fresh); view = fresh;
-    gl = view.getContext('webgl', attrs) || view.getContext('experimental-webgl', attrs);
-  }
-  if (!gl) throw new Error('no WebGL context (webgl2 and webgl1 both null)');
+  const gl = view.getContext('webgl', attrs) || view.getContext('experimental-webgl', attrs);
+  if (!gl) throw new Error('no WebGL1 context');
   return new THREE.WebGLRenderer({ canvas: view, context: gl, antialias: true, alpha: true });
 }
 
@@ -324,7 +317,7 @@ function initViewer() {
     renderer = makeRenderer();
   } catch (e) {
     no3d = true;
-    let diag = ''; try { diag = 'webgl2=' + !!document.createElement('canvas').getContext('webgl2') + ' webgl1=' + !!document.createElement('canvas').getContext('webgl'); } catch (_) {}
+    let diag = ''; try { diag = 'webgl1=' + !!document.createElement('canvas').getContext('webgl'); } catch (_) {}
     log('No WebGL context: ' + (e.message || e) + ' · ' + diag, 'err');
     return;
   }
