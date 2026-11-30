@@ -294,25 +294,38 @@ const nextFrame = () => new Promise(r => requestAnimationFrame(() => requestAnim
 function busy(text) { $('charge-texte').textContent = text; $('charge').hidden = false; $('charge').classList.add('attente'); }
 function idle() { $('charge').hidden = true; $('charge').classList.remove('attente'); }
 
-// --- Three.js scene ---
+// --- Three.js scene: created lazily (after the view is shown, not on a hidden
+// canvas) and tolerant of a browser without WebGL — decoding, stats and the
+// part tree still work; only the 3D preview is skipped. ---
 const canvas = $('vue');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(45, 1, 0.01, 1e6);
-const controls = new OrbitControls(camera, canvas); controls.enableDamping = true;
-scene.add(new THREE.AmbientLight(0xffffff, 0.65));
-const key = new THREE.DirectionalLight(0xffffff, 1.0); key.position.set(1, 1, 1); scene.add(key);
-const fill = new THREE.DirectionalLight(0xffffff, 0.4); fill.position.set(-1, -0.5, -1); scene.add(fill);
-let group = null, box = new THREE.Box3(), wire = false;
+let renderer = null, scene = null, camera = null, controls = null, group = null, box = new THREE.Box3(), wire = false, no3d = false;
+
+function initViewer() {
+  if (renderer || no3d) return;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, failIfMajorPerformanceCaveat: false });
+  } catch (e) {
+    no3d = true;
+    log('WebGL unavailable — showing model data only (' + (e.message || e) + ').', 'err');
+    return;
+  }
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(45, 1, 0.01, 1e6);
+  controls = new OrbitControls(camera, canvas); controls.enableDamping = true;
+  scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+  const key = new THREE.DirectionalLight(0xffffff, 1.0); key.position.set(1, 1, 1); scene.add(key);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.4); fill.position.set(-1, -0.5, -1); scene.add(fill);
+  (function loop() { if (!renderer) return; resize(); controls.update(); renderer.render(scene, camera); requestAnimationFrame(loop); })();
+}
 
 function resize() {
+  if (!renderer) return;
   const w = canvas.clientWidth, h = canvas.clientHeight || 560;
   if (canvas.width !== w || canvas.height !== h) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 }
-(function loop() { resize(); controls.update(); renderer.render(scene, camera); requestAnimationFrame(loop); })();
 
 function fit() {
-  if (box.isEmpty()) return;
+  if (!renderer || box.isEmpty()) return;
   const c = box.getCenter(new THREE.Vector3());
   const r = box.getSize(new THREE.Vector3()).length() / 2 || 1;
   controls.target.copy(c);
@@ -321,8 +334,11 @@ function fit() {
 }
 
 function buildModel(model) {
+  let tris = 0;
+  for (const m of model.meshes || []) { if (m.visible !== false && m.indices?.length) tris += m.indices.length / 3; }
+  if (!renderer) return tris;  // no WebGL: stats only
   if (group) { scene.remove(group); group.traverse(o => { o.geometry?.dispose?.(); o.material?.dispose?.(); }); }
-  group = new THREE.Group(); box = new THREE.Box3(); let tris = 0;
+  group = new THREE.Group(); box = new THREE.Box3();
   for (const m of model.meshes || []) {
     if (m.visible === false || !m.positions?.length || !m.indices?.length) continue;
     const g = new THREE.BufferGeometry();
@@ -335,7 +351,7 @@ function buildModel(model) {
       metalness: 0.1, roughness: 0.65, side: THREE.DoubleSide, wireframe: wire,
       transparent: rgba[3] < 1, opacity: rgba[3] ?? 1 });
     group.add(new THREE.Mesh(g, mat));
-    g.computeBoundingBox(); box.union(g.boundingBox); tris += m.indices.length / 3;
+    g.computeBoundingBox(); box.union(g.boundingBox);
   }
   scene.add(group); fit(); return tris;
 }
@@ -368,6 +384,12 @@ async function load(annotation = 0) {
   await nextFrame();
   try {
     const model = decode(bytes, annotation);
+    // Show the panels first so the canvas is visible before the GL context is made.
+    $('vue-carte').hidden = false; $('fiche-carte').style.display = 'block';
+    $('ruban-modele').hidden = false; $('ruban-vue').hidden = false;
+    document.querySelector('main').classList.add('avec-fiche');
+    await nextFrame();
+    initViewer();
     const tris = buildModel(model);
     renderStats(model, tris);
     const sel = $('anno'); sel.innerHTML = '';
@@ -375,10 +397,7 @@ async function load(annotation = 0) {
       const o = document.createElement('option'); o.value = i; o.textContent = name; if (i === annotation) o.selected = true; sel.appendChild(o);
     });
     sel.disabled = (model.annotations || []).length < 2;
-    $('vue-carte').hidden = false; $('fiche-carte').style.display = 'block';
-    $('ruban-modele').hidden = false; $('ruban-vue').hidden = false;
-    document.querySelector('main').classList.add('avec-fiche');
-    log(`${tris.toLocaleString('en')} triangles`, 'ok');
+    log(no3d ? `${tris.toLocaleString('en')} triangles · 3D preview off (no WebGL)` : `${tris.toLocaleString('en')} triangles`, 'ok');
   } catch (e) { log(String(e), 'err'); }
   finally { idle(); }
 }
