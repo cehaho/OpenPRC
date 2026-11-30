@@ -1,46 +1,230 @@
 <!doctype html>
-<html lang="fr">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>OpenPRC — visionneuse 3D PDF (démo)</title>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>openPRC: view the 3D model in a PDF (PRC / U3D)</title>
 <style>
-  :root { color-scheme: light dark; }
+  /* The author's « VSS » v7 design system tokens, the same OpenSW uses, with
+     the openPRC accent: blue (OpenSW is red). Grey neutrals, 3 px corners, a
+     single accent. Light by default, dark when the system asks. */
+  :root {
+    --bg: #f4f4f5; --surface: #ffffff; --raised: #ffffff; --soft: #eeeef0;
+    --border: #e2e2e6; --text: #26272b; --muted: #6a6b72; --action-text: #ffffff;
+    --control: #f0f0f2; --hover: #e8e8eb;
+    --accent: #2563eb; --accent-soft: #e8eefc; --focus-ring: rgba(37,99,235,.35);
+    --green: #357f31; --green-soft: #e7f3e7;
+    --red: #c53030; --red-soft: #fbe9e9;
+    --amber: #a87908; --amber-soft: #faf3df;
+    --radius: 3px; --radius-sm: 2px; --radius-full: 999px;
+    --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s8: 32px;
+  }
+  @media (prefers-color-scheme: dark) { :root {
+    --bg: #18191b; --surface: #202124; --raised: #27282b; --soft: #2e2f33;
+    --border: #3a3b40; --text: #d9dade; --muted: #9a9ba1;
+    --control: #2b2c30; --hover: rgba(255,255,255,.06);
+    --accent: #5b9bff; --accent-soft: rgba(91,155,255,.16); --focus-ring: rgba(91,155,255,.45);
+    --green: #83cd7f; --green-soft: rgba(131,205,127,.14);
+    --red: #ef8574; --red-soft: rgba(239,133,116,.14);
+    --amber: #d3af2a; --amber-soft: rgba(211,175,42,.13);
+  } }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 14px/1.5 system-ui, sans-serif; display: flex; flex-direction: column; height: 100vh; }
-  header { padding: 10px 16px; border-bottom: 1px solid #8884; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
-  header h1 { font-size: 16px; margin: 0; font-weight: 650; }
-  header .sub { opacity: .6; }
-  main { flex: 1; display: flex; min-height: 0; }
-  #view { flex: 1; min-width: 0; background: #0b0d10; }
-  aside { width: 300px; border-left: 1px solid #8884; padding: 12px 14px; overflow: auto; }
-  aside h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; opacity: .55; margin: 14px 0 6px; }
-  #stats div { display: flex; justify-content: space-between; gap: 8px; }
-  #stats b { font-weight: 600; }
-  select, input[type=file] { max-width: 100%; }
-  #msg { padding: 2px 8px; border-radius: 6px; }
-  #msg.err { background: #e5484d22; color: #e5484d; }
-  #msg.ok { background: #30a46c22; color: #30a46c; }
-  ul.tree { list-style: none; padding-left: 12px; margin: 4px 0; }
-  ul.tree.root { padding-left: 0; }
-  .muted { opacity: .55; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0; padding: var(--s8) var(--s4) 64px; background: var(--bg); color: var(--text);
+    font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+  main { max-width: 1040px; margin: 0 auto; }
+  h1 { font-size: 18px; margin: 0; font-weight: 700; flex: 0 0 auto;
+       display: flex; align-items: center; gap: var(--s3); }
+  h1 > span:first-of-type { font-weight: 400; color: var(--muted); }
+  h1 b { color: var(--text); font-weight: 700; }
+  #logo { width: 34px; height: 34px; flex: 0 0 auto; }
+
+  /* Banner, edge to edge at the top: the accent colour, the privacy promise. */
+  #bandeau { margin: calc(-1 * var(--s8)) calc(-1 * var(--s4)) var(--s5);
+             background: var(--accent); color: #fff; }
+  .bandeau-ligne { padding: 7px var(--s4); display: flex; flex-wrap: wrap;
+                   align-items: center; justify-content: center; gap: var(--s1) var(--s6); }
+  #local { margin: 0; font-size: 12px; font-weight: 700; }
+  @media (max-width: 560px) { #bandeau { margin-top: calc(-1 * var(--s5)); } }
+
+  .carte { background: var(--surface); border: 1px solid var(--border);
+           border-radius: var(--radius); padding: var(--s4); margin-bottom: var(--s4); }
+  .carte:has(> #depot-ligne) { padding: var(--s3); }
+
+  /* The drop zone: a click opens the picker, a dropped file goes as if chosen. */
+  #depot-ligne { display: flex; gap: var(--s3); align-items: stretch; flex-wrap: wrap; }
+  #depot {
+    flex: 0 0 auto; max-width: 260px; display: grid;
+    grid-template-columns: auto minmax(0, 1fr); column-gap: var(--s3); row-gap: 2px;
+    align-content: center; text-align: left; cursor: pointer; color: var(--muted);
+    padding: var(--s3) var(--s4);
+    border: 1.5px dashed color-mix(in srgb, var(--muted) 50%, transparent);
+    border-radius: var(--radius); background: color-mix(in srgb, var(--control) 60%, transparent);
+    transition: border-color .12s, background .12s, color .12s;
+  }
+  #depot:hover, #depot.survol { border-color: var(--accent); color: var(--text); background: var(--accent-soft); }
+  #depot svg { grid-row: span 2; width: 22px; height: 22px; fill: none; stroke: currentColor;
+               stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  #depot b { color: var(--accent); font-weight: 600; }
+  #depot > span:not(#depot-nom) { white-space: nowrap; }
+  #depot-nom { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #fichier { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+  /* The ribbon: groups side by side, a quiet title above each, a rule between. */
+  #ruban { flex: 1 1 auto; display: flex; flex-wrap: wrap; align-items: stretch; gap: var(--s2) 0; min-width: 0; }
+  .ruban-groupe { display: flex; flex-direction: column; justify-content: space-between;
+                  gap: 5px; padding-inline-end: var(--s3); }
+  .ruban-groupe:not([hidden]) ~ .ruban-groupe { border-inline-start: 1px solid var(--border); padding-inline-start: var(--s3); }
+  .ruban-groupe:last-child { padding-inline-end: 0; }
+  .ruban-titre { color: var(--muted); font-size: 10.5px; font-weight: 600;
+                 text-transform: uppercase; letter-spacing: .05em; line-height: 1; }
+  .ruban-ligne { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; min-height: 32px; }
+
+  button {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    flex: 0 0 auto; height: 30px; padding: 0 10px; border-radius: var(--radius);
+    font: inherit; font-size: 12px; font-weight: 500; color: var(--text); cursor: pointer; white-space: nowrap;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--raised) 92%, #fff),
+                                        color-mix(in srgb, var(--raised) 96%, #000));
+    border: 1px solid color-mix(in srgb, var(--muted) 45%, transparent);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.10), 0 1px 1px rgba(0,0,0,.12);
+    transition: background .12s, border-color .12s, color .12s, filter .12s;
+  }
+  button:hover:not(:disabled) { filter: brightness(1.04); }
+  button:active:not(:disabled) { filter: none; box-shadow: inset 0 1px 3px rgba(0,0,0,.22); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.icone-r { width: 30px; padding: 0; }
+  button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7;
+               stroke-linecap: round; stroke-linejoin: round; }
+  button.choisi { background: var(--accent-soft); color: var(--accent); box-shadow: none;
+                  border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+  select { height: 30px; padding: 0 8px; border-radius: var(--radius); font: inherit; font-size: 12px;
+           color: var(--text); background: var(--control);
+           border: 1px solid color-mix(in srgb, var(--muted) 45%, transparent); max-width: 220px; }
+
+  /* 3D view: a CAD gradient background, like a desktop viewer. */
+  .vue-cadre { position: relative; }
+  #vue { display: block; width: 100%; height: 560px; border-radius: var(--radius);
+         background: linear-gradient(#8795aa, #c3c8d2); cursor: default; touch-action: none; outline: none; }
+  .plein { position: absolute; top: 8px; right: 8px; z-index: 2; }
+  .carte.pleine-page { position: fixed; inset: 0; z-index: 50; margin: 0; display: flex !important;
+                       flex-direction: column; border-radius: 0; padding: var(--s3); }
+  .carte.pleine-page .vue-cadre { flex: 1 1 auto; min-height: 0; }
+  .carte.pleine-page #vue { height: 100%; }
+  body.pleine-page { overflow: hidden; }
+
+  /* Properties: on a wide screen, to the right of the view. */
+  @media (min-width: 1200px) {
+    main.avec-fiche { max-width: 1480px; }
+    main.avec-fiche #espace { display: grid; grid-template-columns: minmax(0, 1fr) 380px;
+                              column-gap: var(--s4); align-items: start; }
+    main.avec-fiche #fiche-carte { position: sticky; top: var(--s4);
+                                   max-height: calc(100vh - 2 * var(--s4)); overflow: auto; }
+  }
+  #fiche-carte { display: none; }
+  .fiche-titre { font-size: 12px; margin-bottom: var(--s3); font-weight: 600; }
+  .fiche-kv { border-collapse: collapse; width: 100%; font-size: 12px; }
+  .fiche-kv th { text-align: left; color: var(--muted); font-weight: 400;
+                 padding: 3px var(--s3) 3px 0; vertical-align: top; }
+  .fiche-kv td { padding: 3px 0; text-align: right; font-variant-numeric: tabular-nums; }
+  .arbre { margin-top: var(--s3); font-size: 12px; max-height: 300px; overflow: auto; }
+  .arbre ul { list-style: none; padding-left: 12px; margin: 2px 0; }
+  .arbre ul.racine { padding-left: 0; }
+
+  /* The log, folded; opens by itself on an error. */
+  #journal { padding: 0; overflow: hidden; }
+  #journal summary { display: flex; align-items: center; gap: var(--s2); cursor: pointer; user-select: none;
+                     list-style: none; color: var(--muted); font-size: 12px; font-weight: 600; padding: 9px var(--s3); }
+  #journal summary:hover { background: var(--hover); }
+  #journal summary::-webkit-details-marker { display: none; }
+  #journal summary::before { content: ""; flex: none; width: 7px; height: 7px; margin: 0 2px;
+    border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted);
+    transform: rotate(-45deg); transition: transform .12s; }
+  #journal[open] summary::before { transform: rotate(45deg); }
+  #journal-dernier { flex: 1; min-width: 0; font-weight: 400; font-size: 11px;
+                     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #log { font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+         max-height: 240px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+         padding: var(--s3) var(--s4); border-top: 1px solid var(--border); color: var(--muted);
+         background: color-mix(in srgb, var(--control) 70%, transparent); }
+  #log div { display: flex; gap: 10px; }
+  .ok { color: var(--green); } .err { color: var(--red); } .step { color: var(--text); font-weight: 600; }
+
+  .pied { margin: var(--s8) 0 var(--s2); color: var(--muted); font-size: 11px; line-height: 1.6; text-align: center; }
+  .pied a { color: inherit; }
 </style>
-</head>
-<body>
-<header>
-  <h1>OpenPRC <span class="sub">· démo visionneuse 3D PDF</span></h1>
-  <input type="file" id="file" accept="application/pdf,.pdf" />
-  <label>annotation <select id="anno" disabled></select></label>
-  <span id="msg"></span>
-</header>
+
+<div id="bandeau"><div class="bandeau-ligne">
+  <p id="local">Your PDF is not uploaded to any server: the 3D model is decoded in your browser.</p>
+</div></div>
+
 <main>
-  <canvas id="view"></canvas>
-  <aside>
-    <h2>Modèle</h2>
-    <div id="stats"><div class="muted">Ouvrez un PDF 3D (PRC ou U3D).</div></div>
-    <h2>Arbre des pièces</h2>
-    <div id="tree" class="muted">—</div>
-  </aside>
+  <div class="carte">
+    <div id="depot-ligne">
+      <h1><svg id="logo" viewBox="0 0 100 100" role="img" aria-label="openPRC">
+        <defs>
+          <linearGradient id="logo-lueur" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#5b9bff"/><stop offset="1" stop-color="#2563eb"/>
+          </linearGradient>
+        </defs>
+        <polygon points="19,44 50,62 50,94 19,76" fill="#6d6e71"/>
+        <polygon points="50,62 81,44 81,76 50,94" fill="#4d4e51"/>
+        <polygon points="19,44 50,26 81,44 50,62" fill="url(#logo-lueur)" stroke="#1d1d1f" stroke-width="2"/>
+        <polygon points="19,24 50,6 81,24 50,42" fill="#e6e7e8" stroke="#1d1d1f" stroke-width="2" transform="rotate(-8 50 24)"/>
+        <path d="M19,44 L50,62 L81,44 M50,62 L50,94" stroke="#1d1d1f" stroke-width="2" fill="none"/>
+      </svg><span>open<b>PRC</b></span></h1>
+
+      <label id="depot">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+        <span><b>Drop a 3D PDF</b> or click</span>
+        <span id="depot-nom">.pdf · PRC / U3D</span>
+        <input type="file" id="fichier" accept="application/pdf,.pdf">
+      </label>
+
+      <div id="ruban">
+        <section class="ruban-groupe" id="ruban-modele" hidden>
+          <div class="ruban-titre">Model</div>
+          <div class="ruban-ligne">
+            <select id="anno" aria-label="3D stream" disabled></select>
+          </div>
+        </section>
+        <section class="ruban-groupe" id="ruban-vue" hidden>
+          <div class="ruban-titre">View</div>
+          <div class="ruban-ligne">
+            <button class="icone-r" id="vue-recadrer" title="Zoom to fit"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg></button>
+            <button id="mode-fil" title="Wireframe">Wireframe</button>
+            <button class="icone-r" id="vue-plein" title="Full page (Esc)"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg></button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <div id="espace">
+    <div class="carte vue-cadre" id="vue-carte" hidden>
+      <canvas id="vue"></canvas>
+    </div>
+
+    <div class="carte" id="fiche-carte">
+      <div class="fiche-titre">Model</div>
+      <table class="fiche-kv"><tbody id="fiche-table"></tbody></table>
+      <div class="arbre" id="arbre"></div>
+    </div>
+
+    <details class="carte" id="journal">
+      <summary><span>Log</span><span id="journal-dernier">ready</span></summary>
+      <div id="log"></div>
+    </details>
+  </div>
+
+  <p class="pied">
+    <b>openPRC</b> — reads the PRC/U3D 3D model in a PDF, in your browser.
+    <a href="https://github.com/cehaho/OpenPRC">Source</a> · AGPL-3.0 ·
+    clean-room (ISO 14739 / ECMA-363).
+  </p>
 </main>
 
 <script type="importmap">
@@ -55,120 +239,121 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import init, { decode, has_3d } from './pkg/openprc_wasm.js';
 
 const $ = (id) => document.getElementById(id);
-const msg = (t, cls='') => { const m = $('msg'); m.textContent = t; m.className = cls; };
+const t0 = performance.now();
+function log(text, cls = '') {
+  const row = document.createElement('div');
+  row.innerHTML = `<span class="ms">${((performance.now() - t0) / 1000).toFixed(2)}s</span><span class="${cls}">${text}</span>`;
+  $('log').appendChild(row); $('log').scrollTop = $('log').scrollHeight;
+  $('journal-dernier').textContent = text; $('journal-dernier').className = cls;
+  if (cls === 'err') $('journal').open = true;
+}
 
-// --- Scène Three.js ---
-const canvas = $('view');
+// --- Three.js scene ---
+const canvas = $('vue');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x0b0d10);
 const camera = new THREE.PerspectiveCamera(45, 1, 0.01, 1e6);
-const controls = new OrbitControls(camera, canvas);
-controls.enableDamping = true;
-scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+const controls = new OrbitControls(camera, canvas); controls.enableDamping = true;
+scene.add(new THREE.AmbientLight(0xffffff, 0.65));
 const key = new THREE.DirectionalLight(0xffffff, 1.0); key.position.set(1, 1, 1); scene.add(key);
 const fill = new THREE.DirectionalLight(0xffffff, 0.4); fill.position.set(-1, -0.5, -1); scene.add(fill);
-let modelGroup = null;
+let group = null, box = new THREE.Box3(), wire = false;
 
 function resize() {
-  const w = canvas.clientWidth, h = canvas.clientHeight;
+  const w = canvas.clientWidth, h = canvas.clientHeight || 560;
   if (canvas.width !== w || canvas.height !== h) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 }
-function loop() { resize(); controls.update(); renderer.render(scene, camera); requestAnimationFrame(loop); }
-loop();
+(function loop() { resize(); controls.update(); renderer.render(scene, camera); requestAnimationFrame(loop); })();
 
-// --- Construit la scène à partir d'un Pdf3dModel ---
+function fit() {
+  if (box.isEmpty()) return;
+  const c = box.getCenter(new THREE.Vector3());
+  const r = box.getSize(new THREE.Vector3()).length() / 2 || 1;
+  controls.target.copy(c);
+  camera.position.copy(c).add(new THREE.Vector3(1, 0.8, 1).setLength(r * 2.4));
+  camera.near = r / 100; camera.far = r * 100; camera.updateProjectionMatrix();
+}
+
 function buildModel(model) {
-  if (modelGroup) { scene.remove(modelGroup); modelGroup.traverse(o => { o.geometry?.dispose?.(); o.material?.dispose?.(); }); }
-  modelGroup = new THREE.Group();
-  const box = new THREE.Box3();
-  let tris = 0;
+  if (group) { scene.remove(group); group.traverse(o => { o.geometry?.dispose?.(); o.material?.dispose?.(); }); }
+  group = new THREE.Group(); box = new THREE.Box3(); let tris = 0;
   for (const m of model.meshes || []) {
-    if (m.visible === false) continue;
-    if (!m.positions?.length || !m.indices?.length) continue;
+    if (m.visible === false || !m.positions?.length || !m.indices?.length) continue;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(Float32Array.from(m.positions), 3));
     g.setIndex(Array.from(m.indices));
     if (m.normals?.length) g.setAttribute('normal', new THREE.Float32BufferAttribute(Float32Array.from(m.normals), 3));
     else g.computeVertexNormals();
     const rgba = (m.colors && m.colors[0]) || [0.68, 0.70, 0.74, 1];
-    const mat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(rgba[0], rgba[1], rgba[2]),
-      metalness: 0.1, roughness: 0.7, side: THREE.DoubleSide,
-      transparent: rgba[3] < 1, opacity: rgba[3] ?? 1,
-    });
-    const mesh = new THREE.Mesh(g, mat);
-    modelGroup.add(mesh);
-    g.computeBoundingBox(); box.union(g.boundingBox);
-    tris += m.indices.length / 3;
+    const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(rgba[0], rgba[1], rgba[2]),
+      metalness: 0.1, roughness: 0.65, side: THREE.DoubleSide, wireframe: wire,
+      transparent: rgba[3] < 1, opacity: rgba[3] ?? 1 });
+    group.add(new THREE.Mesh(g, mat));
+    g.computeBoundingBox(); box.union(g.boundingBox); tris += m.indices.length / 3;
   }
-  scene.add(modelGroup);
-  // Cadrer la caméra
-  if (!box.isEmpty()) {
-    const c = box.getCenter(new THREE.Vector3());
-    const r = box.getSize(new THREE.Vector3()).length() / 2 || 1;
-    controls.target.copy(c);
-    camera.position.copy(c).add(new THREE.Vector3(1, 0.8, 1).setLength(r * 2.4));
-    camera.near = r / 100; camera.far = r * 100; camera.updateProjectionMatrix();
-  }
-  return tris;
+  scene.add(group); fit(); return tris;
 }
 
 function renderStats(model, tris) {
-  const nodes = model.nodes?.length || 0;
-  const meshes = (model.meshes || []).length;
   const unit = model.unit_mm ?? model.unitMm;
-  $('stats').innerHTML = [
-    ['Flux 3D', model.annotations?.length || 1],
-    ['Nœuds (arbre)', nodes],
-    ['Maillages', meshes],
-    ['Triangles', tris.toLocaleString('fr')],
-    ['Vues', (model.views || []).length],
-    ['Annotations/cotes', (model.markups || []).length],
-    ['Unité (mm)', unit ? (+unit).toPrecision(4) : '—'],
-  ].map(([k, v]) => `<div><span class="muted">${k}</span><b>${v}</b></div>`).join('');
-  // Arbre
+  const rows = [
+    ['3D streams', model.annotations?.length || 1],
+    ['Tree nodes', model.nodes?.length || 0],
+    ['Meshes', (model.meshes || []).length],
+    ['Triangles', tris.toLocaleString('en')],
+    ['Views', (model.views || []).length],
+    ['Annotations', (model.markups || []).length],
+    ['Unit (mm)', unit ? (+unit).toPrecision(4) : '—'],
+  ];
+  $('fiche-table').innerHTML = rows.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('');
   const byParent = new Map();
   for (const n of model.nodes || []) { const p = n.parent_id ?? n.parentId ?? null; (byParent.get(p) ?? byParent.set(p, []).get(p)).push(n); }
-  const render = (pid) => {
-    const kids = byParent.get(pid) || [];
-    if (!kids.length) return '';
-    return `<ul class="tree${pid === null ? ' root' : ''}">` + kids.slice(0, 500).map(n =>
-      `<li>${(n.name || '—').replace(/[<>&]/g, '')}${render(n.id)}</li>`).join('') + `</ul>`;
+  const tree = (pid) => {
+    const kids = byParent.get(pid) || []; if (!kids.length) return '';
+    return `<ul class="${pid === null ? 'racine' : ''}">` + kids.slice(0, 400).map(n =>
+      `<li>${(n.name || '—').replace(/[<>&]/g, '')}${tree(n.id)}</li>`).join('') + `</ul>`;
   };
-  $('tree').innerHTML = nodes ? render(null) : '<span class="muted">—</span>';
+  $('arbre').innerHTML = (model.nodes || []).length ? tree(null) : '';
 }
 
-// --- Chargement d'un PDF ---
-let currentBytes = null;
-async function load(bytes, annotation = 0) {
+let bytes = null;
+async function load(annotation = 0) {
   try {
-    msg('décodage…');
+    log('decoding…', 'step');
     const model = decode(bytes, annotation);
     const tris = buildModel(model);
     renderStats(model, tris);
-    // Remplir le sélecteur d'annotations
     const sel = $('anno'); sel.innerHTML = '';
-    (model.annotations || ['Modèle 3D 1']).forEach((name, i) => {
+    (model.annotations || ['3D model 1']).forEach((name, i) => {
       const o = document.createElement('option'); o.value = i; o.textContent = name; if (i === annotation) o.selected = true; sel.appendChild(o);
     });
     sel.disabled = (model.annotations || []).length < 2;
-    msg(`${tris.toLocaleString('fr')} triangles`, 'ok');
-  } catch (e) {
-    msg(String(e), 'err');
-  }
+    $('vue-carte').hidden = false; $('fiche-carte').style.display = 'block';
+    $('ruban-modele').hidden = false; $('ruban-vue').hidden = false;
+    document.querySelector('main').classList.add('avec-fiche');
+    log(`${tris.toLocaleString('en')} triangles`, 'ok');
+  } catch (e) { log(String(e), 'err'); }
 }
 
-$('file').addEventListener('change', async (ev) => {
-  const f = ev.target.files[0]; if (!f) return;
-  currentBytes = new Uint8Array(await f.arrayBuffer());
-  if (!has_3d(currentBytes)) { msg('Aucun flux 3D (PRC/U3D) dans ce PDF.', 'err'); return; }
-  load(currentBytes, 0);
-});
-$('anno').addEventListener('change', (ev) => { if (currentBytes) load(currentBytes, +ev.target.value); });
+async function open(file) {
+  $('depot-nom').textContent = file.name;
+  bytes = new Uint8Array(await file.arrayBuffer());
+  if (!has_3d(bytes)) { log('No 3D stream (PRC/U3D) in this PDF.', 'err'); return; }
+  load(0);
+}
+
+// Drop zone + picker
+const depot = $('depot');
+$('fichier').addEventListener('change', (e) => { if (e.target.files[0]) open(e.target.files[0]); });
+['dragenter', 'dragover'].forEach(ev => depot.addEventListener(ev, (e) => { e.preventDefault(); depot.classList.add('survol'); }));
+['dragleave', 'drop'].forEach(ev => depot.addEventListener(ev, (e) => { e.preventDefault(); depot.classList.remove('survol'); }));
+depot.addEventListener('drop', (e) => { const f = e.dataTransfer?.files?.[0]; if (f) open(f); });
+$('anno').addEventListener('change', (e) => { if (bytes) load(+e.target.value); });
+$('vue-recadrer').addEventListener('click', fit);
+$('mode-fil').addEventListener('click', (e) => { wire = !wire; e.currentTarget.classList.toggle('choisi', wire); group?.traverse(o => { if (o.material) o.material.wireframe = wire; }); });
+$('vue-plein').addEventListener('click', () => { document.body.classList.toggle('pleine-page'); $('vue-carte').classList.toggle('pleine-page'); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape') { document.body.classList.remove('pleine-page'); $('vue-carte').classList.remove('pleine-page'); } });
 
 await init();
-msg('prêt — glissez un PDF 3D', 'ok');
+log('ready — drop a 3D PDF', 'ok');
 </script>
-</body>
-</html>
