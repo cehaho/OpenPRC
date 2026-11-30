@@ -245,14 +245,40 @@
 </main>
 
 <script type="importmap">
-{ "imports": {
-  "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-  "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
-} }
+{ "imports": { "three": "./vendor/three.module.js" } }
+</script>
+<script>
+  // Classic script — always runs, even if the ES module below fails to load
+  // (e.g. a blocked import). It surfaces errors to the on-page log and owns the
+  // file intake, so a dropped/picked PDF never falls through to the browser.
+  (function () {
+    function toLog(msg, cls) {
+      var el = document.getElementById('log'); if (!el) return;
+      var d = document.createElement('div');
+      d.innerHTML = '<span class="' + (cls || 'err') + '">' + String(msg).replace(/[<>&]/g, '') + '</span>';
+      el.appendChild(d); el.scrollTop = el.scrollHeight;
+      var j = document.getElementById('journal'); if (j && cls !== 'ok') j.open = true;
+      var last = document.getElementById('journal-dernier'); if (last) { last.textContent = String(msg); last.className = cls || 'err'; }
+    }
+    window.__toLog = toLog;
+    window.addEventListener('error', function (e) { toLog('Load error: ' + (e.message || (e.error && e.error.message) || e.filename || e)); });
+    window.addEventListener('unhandledrejection', function (e) { toLog('Error: ' + ((e.reason && e.reason.message) || e.reason || e)); });
+
+    var isPdf = function (f) { return !!f && (/\.pdf$/i.test(f.name) || f.type === 'application/pdf'); };
+    function take(f) { if (!isPdf(f)) { if (f) toLog('Not a PDF — drop a 3D PDF.'); return; }
+      if (window.__openPRC) window.__openPRC(f); else { window.__pendingPDF = f; toLog('loading…', 'step'); } }
+    // Stop the browser from opening any dropped file; load PDFs.
+    ['dragenter', 'dragover'].forEach(function (ev) { window.addEventListener(ev, function (e) { e.preventDefault(); }); });
+    window.addEventListener('drop', function (e) { e.preventDefault(); take(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]); });
+    document.addEventListener('DOMContentLoaded', function () {
+      var inp = document.getElementById('fichier');
+      if (inp) inp.addEventListener('change', function (e) { if (e.target.files[0]) take(e.target.files[0]); });
+    });
+  })();
 </script>
 <script type="module">
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { OrbitControls } from './vendor/OrbitControls.js';
 import init, { decode, has_3d } from './pkg/openprc_wasm.js';
 
 const $ = (id) => document.getElementById(id);
@@ -365,25 +391,10 @@ async function open(file) {
   await load(0);
 }
 
-// Drop zone + picker
+// Visual highlight on the drop zone (file intake lives in the classic script).
 const depot = $('depot');
-$('fichier').addEventListener('change', (e) => { if (e.target.files[0]) open(e.target.files[0]); });
 ['dragenter', 'dragover'].forEach(ev => depot.addEventListener(ev, () => depot.classList.add('survol')));
 ['dragleave', 'drop'].forEach(ev => depot.addEventListener(ev, () => depot.classList.remove('survol')));
-// Firefox/Chrome hide a file's type during the drag, so we can only tell it's
-// a FILE (not that it's a PDF) until it is dropped. We capture file drags (so
-// the browser can't open the PDF itself), then load only PDFs on drop; other
-// files get a message, and non-file drags (links, text) stay normal.
-const isPdf = (f) => !!f && (/\.pdf$/i.test(f.name) || f.type === 'application/pdf');
-const dragHasFiles = (e) => [...(e.dataTransfer?.types || [])].some(t => t === 'Files' || t === 'application/x-moz-file');
-window.addEventListener('dragover', (e) => { if (dragHasFiles(e)) e.preventDefault(); });
-window.addEventListener('drop', (e) => {
-  if (!dragHasFiles(e)) return;
-  e.preventDefault();
-  const f = e.dataTransfer?.files?.[0];
-  if (isPdf(f)) open(f);
-  else if (f) log('Not a PDF — drop a 3D PDF.', 'err');
-});
 $('anno').addEventListener('change', (e) => { if (bytes) load(+e.target.value); });
 $('vue-recadrer').addEventListener('click', fit);
 $('mode-fil').addEventListener('click', (e) => { wire = !wire; e.currentTarget.classList.toggle('choisi', wire); group?.traverse(o => { if (o.material) o.material.wireframe = wire; }); });
@@ -391,5 +402,7 @@ $('vue-plein').addEventListener('click', () => { document.body.classList.toggle(
 addEventListener('keydown', (e) => { if (e.key === 'Escape') { document.body.classList.remove('pleine-page'); $('vue-carte').classList.remove('pleine-page'); } });
 
 await init();
+window.__openPRC = open;
 log('ready — drop a 3D PDF', 'ok');
+if (window.__pendingPDF) { const f = window.__pendingPDF; window.__pendingPDF = null; open(f); }
 </script>
