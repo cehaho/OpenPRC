@@ -301,19 +301,14 @@ let view = $('vue');
 let renderer = null, scene = null, camera = null, controls = null, group = null, box = new THREE.Box3(), wire = false, no3d = false;
 
 function makeRenderer() {
-  // Give the canvas a real pixel size first — a 0×0 canvas can refuse a context.
   view.width = view.clientWidth || 800; view.height = view.clientHeight || 560;
-  const opts = { antialias: true, failIfMajorPerformanceCaveat: false, powerPreference: 'default' };
-  try {
-    return new THREE.WebGLRenderer({ canvas: view, ...opts });
-  } catch (_) {
-    // The page's own <canvas> won't give a context: let Three.js use a fresh
-    // one (fixes the case where that specific element is in a bad state).
-    const r = new THREE.WebGLRenderer(opts);
-    r.domElement.id = 'vue';
-    view.replaceWith(r.domElement); view = r.domElement;
-    return r;
-  }
+  const attrs = { antialias: true, alpha: true, failIfMajorPerformanceCaveat: false, powerPreference: 'default' };
+  // Prefer WebGL2, but fall back to WebGL1 — some GPUs expose only WebGL1
+  // (OpenSW uses raw WebGL1 and renders fine in the same browser). Three.js
+  // r160 still runs on a WebGL1 context when we hand it one.
+  const gl = view.getContext('webgl2', attrs) || view.getContext('webgl', attrs) || view.getContext('experimental-webgl', attrs);
+  if (!gl) throw new Error('no webgl2 / webgl / experimental-webgl context');
+  return new THREE.WebGLRenderer({ canvas: view, context: gl, antialias: true, alpha: true });
 }
 
 function initViewer() {
@@ -322,8 +317,8 @@ function initViewer() {
     renderer = makeRenderer();
   } catch (e) {
     no3d = true;
-    let fresh = false; try { const c = document.createElement('canvas'); fresh = !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (_) {}
-    log('No WebGL context: ' + (e.message || e) + ' · fresh-canvas WebGL=' + fresh + ' · WebGL2 API=' + !!window.WebGL2RenderingContext, 'err');
+    let diag = ''; try { diag = 'webgl2=' + !!document.createElement('canvas').getContext('webgl2') + ' webgl1=' + !!document.createElement('canvas').getContext('webgl'); } catch (_) {}
+    log('No WebGL context: ' + (e.message || e) + ' · ' + diag, 'err');
     return;
   }
   scene = new THREE.Scene();
