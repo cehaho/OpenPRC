@@ -261,15 +261,20 @@
       var last = document.getElementById('journal-dernier'); if (last) { last.textContent = String(msg); last.className = cls || 'err'; }
     }
     window.__toLog = toLog;
-    // Probe WebGL1 at the very start — before three.js is imported and before
-    // the WASM module is instantiated — to tell whether WebGL is dead from the
-    // first instant (page/session) or killed by something we load afterwards.
-    try {
-      var _pc = document.createElement('canvas');
-      var _pg = _pc.getContext('webgl') || _pc.getContext('experimental-webgl');
-      toLog('WebGL1 @ page-start (before three.js/wasm): ' + (_pg ? 'OK' : 'null'), _pg ? 'ok' : 'err');
-      if (_pg && _pg.getExtension('WEBGL_lose_context')) _pg.getExtension('WEBGL_lose_context').loseContext();
-    } catch (e) { toLog('WebGL1 @ page-start threw: ' + e, 'err'); }
+    // Probe WebGL1 at the very start, both on a DETACHED canvas and on one
+    // ATTACHED + rendered in the page — some Firefox configs only grant WebGL
+    // to a canvas that is actually in the rendered DOM (OpenSW uses one).
+    function _probe(att) {
+      try {
+        var c = document.createElement('canvas'); c.width = 64; c.height = 64;
+        if (att && document.body) { c.style.cssText = 'position:fixed;left:-9999px;width:64px;height:64px'; document.body.appendChild(c); void c.offsetHeight; }
+        var g = c.getContext('webgl') || c.getContext('experimental-webgl');
+        if (att && c.parentNode) c.remove();
+        if (g && g.getExtension('WEBGL_lose_context')) g.getExtension('WEBGL_lose_context').loseContext();
+        return g ? 'OK' : 'null';
+      } catch (e) { return 'threw:' + e; }
+    }
+    toLog('WebGL1 @ page-start — detached=' + _probe(false) + ' attached=' + _probe(true), 'step');
     window.addEventListener('error', function (e) { toLog('Load error: ' + (e.message || (e.error && e.error.message) || e.filename || e)); });
     window.addEventListener('unhandledrejection', function (e) { toLog('Error: ' + ((e.reason && e.reason.message) || e.reason || e)); });
 
@@ -310,7 +315,11 @@ let view = $('vue');
 let renderer = null, scene = null, camera = null, controls = null, group = null, box = new THREE.Box3(), wire = false, no3d = false;
 
 function makeRenderer() {
+  // Ensure the canvas is shown and laid out before requesting a context — some
+  // Firefox configs only grant WebGL to a canvas that is actually rendered.
+  $('vue-carte').hidden = false;
   view.width = view.clientWidth || 800; view.height = view.clientHeight || 560;
+  void view.offsetHeight;
   // Request WebGL1 only — exactly like OpenSW. On a GPU where WebGL2 is
   // blocklisted, merely *asking* for 'webgl2' poisons the whole document in
   // Firefox and even WebGL1 is then refused. Three.js r160 runs fine on WebGL1.
