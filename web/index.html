@@ -434,6 +434,11 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape') { document.body.cla
 
 await init();
 window.__openPRC = open;
-log('ready — drop a 3D PDF', 'ok');
+// Create the WebGL context now — before any (possibly huge) model is decoded.
+// On some GPUs / locked-down Firefox, context creation fails once a large model
+// has filled memory; doing it up front, at low memory, avoids that.
+$('vue-carte').hidden = false;
+initViewer();
+log(no3d ? 'ready — no WebGL in this browser, data-only mode' : 'ready — drop a 3D PDF', no3d ? 'err' : 'ok');
 if (window.__pendingPDF) { const f = window.__pendingPDF; window.__pendingPDF = null; open(f); }
 </script>
