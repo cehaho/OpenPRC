@@ -261,6 +261,15 @@
       var last = document.getElementById('journal-dernier'); if (last) { last.textContent = String(msg); last.className = cls || 'err'; }
     }
     window.__toLog = toLog;
+    // Probe WebGL1 at the very start — before three.js is imported and before
+    // the WASM module is instantiated — to tell whether WebGL is dead from the
+    // first instant (page/session) or killed by something we load afterwards.
+    try {
+      var _pc = document.createElement('canvas');
+      var _pg = _pc.getContext('webgl') || _pc.getContext('experimental-webgl');
+      toLog('WebGL1 @ page-start (before three.js/wasm): ' + (_pg ? 'OK' : 'null'), _pg ? 'ok' : 'err');
+      if (_pg && _pg.getExtension('WEBGL_lose_context')) _pg.getExtension('WEBGL_lose_context').loseContext();
+    } catch (e) { toLog('WebGL1 @ page-start threw: ' + e, 'err'); }
     window.addEventListener('error', function (e) { toLog('Load error: ' + (e.message || (e.error && e.error.message) || e.filename || e)); });
     window.addEventListener('unhandledrejection', function (e) { toLog('Error: ' + ((e.reason && e.reason.message) || e.reason || e)); });
 
