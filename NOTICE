@@ -1,0 +1,36 @@
+OpenPRC — NOTICE
+
+OpenPRC is free software under the GNU Affero General Public License,
+version 3 or later (see the LICENSE file).
+Copyright (C) 2026 Emilien-Etadam.
+
+
+Provenance
+==========
+The PRC and U3D decoders were written from the public format
+specifications: ISO 14739-1 (PRC) and ECMA-363, 4th edition
+("Universal 3D"). They are a clean-room implementation. This repository
+contains no code decompiled or copied from any third-party 3D-PDF
+reader. Where ECMA-363 is silent, the U3D decoder follows the
+documented behaviour of Intel's reference U3D library (Apache License
+2.0).
+
+The code was extracted by its sole author from a larger private
+codebase and relicensed, by the author as copyright holder, under the
+AGPL-3.0-or-later for this project.
+
+
+Third-party components
+======================
+OpenPRC is built with the following Rust crates, each under its own
+permissive license (MIT and/or Apache-2.0), compatible with the AGPL:
+
+  flate2, miniz_oxide ....... MIT OR Apache-2.0
+  spade ..................... MIT OR Apache-2.0
+  serde, serde_json ......... MIT OR Apache-2.0
+  wasm-bindgen .............. MIT OR Apache-2.0
+  serde-wasm-bindgen ........ MIT OR Apache-2.0
+  log ....................... MIT OR Apache-2.0
+
+The web demo (web/) loads three.js (MIT License) from a CDN at runtime.
+three.js is not redistributed in this repository.

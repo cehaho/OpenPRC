@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Scrub check (no internal content)
+        run: bash scripts/scrub-check.sh
+
+      - name: Rust toolchain
+        run: rustup target add wasm32-unknown-unknown
+
+      - name: Build (native)
+        run: cargo build --workspace
+
+      - name: Test
+        run: cargo test --workspace
+
+      - name: Build (wasm32)
+        run: cargo build -p openprc-wasm --release --target wasm32-unknown-unknown
+
+      - name: wasm-bindgen glue
+        run: |
+          cargo install wasm-bindgen-cli --version 0.2.130 --locked
+          bash scripts/build-wasm.sh release
+
+      - name: Upload demo artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: openprc-web
+          path: web/

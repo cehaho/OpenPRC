@@ -1,0 +1,15 @@
+[package]
+name = "core-3d"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+flate2.workspace = true
+# Triangulation de Delaunay contrainte (maillage des faces B-rep dans leur
+# espace de paramètres). MIT/Apache, sans dépendance native.
+spade = "2.15"
+
+[lints]
+workspace = true

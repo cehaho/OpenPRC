@@ -1,0 +1,16 @@
+[package]
+name = "pdf3d-load"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+core-pdf = { path = "../core-pdf" }
+core-3d = { path = "../core-3d" }
+serde.workspace = true
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+flate2.workspace = true
+
+[lints]
+workspace = true

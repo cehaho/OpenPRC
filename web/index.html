@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>OpenPRC — visionneuse 3D PDF (démo)</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 system-ui, sans-serif; display: flex; flex-direction: column; height: 100vh; }
+  header { padding: 10px 16px; border-bottom: 1px solid #8884; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  header h1 { font-size: 16px; margin: 0; font-weight: 650; }
+  header .sub { opacity: .6; }
+  main { flex: 1; display: flex; min-height: 0; }
+  #view { flex: 1; min-width: 0; background: #0b0d10; }
+  aside { width: 300px; border-left: 1px solid #8884; padding: 12px 14px; overflow: auto; }
+  aside h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; opacity: .55; margin: 14px 0 6px; }
+  #stats div { display: flex; justify-content: space-between; gap: 8px; }
+  #stats b { font-weight: 600; }
+  select, input[type=file] { max-width: 100%; }
+  #msg { padding: 2px 8px; border-radius: 6px; }
+  #msg.err { background: #e5484d22; color: #e5484d; }
+  #msg.ok { background: #30a46c22; color: #30a46c; }
+  ul.tree { list-style: none; padding-left: 12px; margin: 4px 0; }
+  ul.tree.root { padding-left: 0; }
+  .muted { opacity: .55; }
+</style>
+</head>
+<body>
+<header>
+  <h1>OpenPRC <span class="sub">· démo visionneuse 3D PDF</span></h1>
+  <input type="file" id="file" accept="application/pdf,.pdf" />
+  <label>annotation <select id="anno" disabled></select></label>
+  <span id="msg"></span>
+</header>
+<main>
+  <canvas id="view"></canvas>
+  <aside>
+    <h2>Modèle</h2>
+    <div id="stats"><div class="muted">Ouvrez un PDF 3D (PRC ou U3D).</div></div>
+    <h2>Arbre des pièces</h2>
+    <div id="tree" class="muted">—</div>
+  </aside>
+</main>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import init, { decode, has_3d } from './pkg/openprc_wasm.js';
+
+const $ = (id) => document.getElementById(id);
+const msg = (t, cls='') => { const m = $('msg'); m.textContent = t; m.className = cls; };
+
+// --- Scène Three.js ---
+const canvas = $('view');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0d10);
+const camera = new THREE.PerspectiveCamera(45, 1, 0.01, 1e6);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+const key = new THREE.DirectionalLight(0xffffff, 1.0); key.position.set(1, 1, 1); scene.add(key);
+const fill = new THREE.DirectionalLight(0xffffff, 0.4); fill.position.set(-1, -0.5, -1); scene.add(fill);
+let modelGroup = null;
+
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== w || canvas.height !== h) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+}
+function loop() { resize(); controls.update(); renderer.render(scene, camera); requestAnimationFrame(loop); }
+loop();
+
+// --- Construit la scène à partir d'un Pdf3dModel ---
+function buildModel(model) {
+  if (modelGroup) { scene.remove(modelGroup); modelGroup.traverse(o => { o.geometry?.dispose?.(); o.material?.dispose?.(); }); }
+  modelGroup = new THREE.Group();
+  const box = new THREE.Box3();
+  let tris = 0;
+  for (const m of model.meshes || []) {
+    if (m.visible === false) continue;
+    if (!m.positions?.length || !m.indices?.length) continue;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(Float32Array.from(m.positions), 3));
+    g.setIndex(Array.from(m.indices));
+    if (m.normals?.length) g.setAttribute('normal', new THREE.Float32BufferAttribute(Float32Array.from(m.normals), 3));
+    else g.computeVertexNormals();
+    const rgba = (m.colors && m.colors[0]) || [0.68, 0.70, 0.74, 1];
+    const mat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(rgba[0], rgba[1], rgba[2]),
+      metalness: 0.1, roughness: 0.7, side: THREE.DoubleSide,
+      transparent: rgba[3] < 1, opacity: rgba[3] ?? 1,
+    });
+    const mesh = new THREE.Mesh(g, mat);
+    modelGroup.add(mesh);
+    g.computeBoundingBox(); box.union(g.boundingBox);
+    tris += m.indices.length / 3;
+  }
+  scene.add(modelGroup);
+  // Cadrer la caméra
+  if (!box.isEmpty()) {
+    const c = box.getCenter(new THREE.Vector3());
+    const r = box.getSize(new THREE.Vector3()).length() / 2 || 1;
+    controls.target.copy(c);
+    camera.position.copy(c).add(new THREE.Vector3(1, 0.8, 1).setLength(r * 2.4));
+    camera.near = r / 100; camera.far = r * 100; camera.updateProjectionMatrix();
+  }
+  return tris;
+}
+
+function renderStats(model, tris) {
+  const nodes = model.nodes?.length || 0;
+  const meshes = (model.meshes || []).length;
+  const unit = model.unit_mm ?? model.unitMm;
+  $('stats').innerHTML = [
+    ['Flux 3D', model.annotations?.length || 1],
+    ['Nœuds (arbre)', nodes],
+    ['Maillages', meshes],
+    ['Triangles', tris.toLocaleString('fr')],
+    ['Vues', (model.views || []).length],
+    ['Annotations/cotes', (model.markups || []).length],
+    ['Unité (mm)', unit ? (+unit).toPrecision(4) : '—'],
+  ].map(([k, v]) => `<div><span class="muted">${k}</span><b>${v}</b></div>`).join('');
+  // Arbre
+  const byParent = new Map();
+  for (const n of model.nodes || []) { const p = n.parent_id ?? n.parentId ?? null; (byParent.get(p) ?? byParent.set(p, []).get(p)).push(n); }
+  const render = (pid) => {
+    const kids = byParent.get(pid) || [];
+    if (!kids.length) return '';
+    return `<ul class="tree${pid === null ? ' root' : ''}">` + kids.slice(0, 500).map(n =>
+      `<li>${(n.name || '—').replace(/[<>&]/g, '')}${render(n.id)}</li>`).join('') + `</ul>`;
+  };
+  $('tree').innerHTML = nodes ? render(null) : '<span class="muted">—</span>';
+}
+
+// --- Chargement d'un PDF ---
+let currentBytes = null;
+async function load(bytes, annotation = 0) {
+  try {
+    msg('décodage…');
+    const model = decode(bytes, annotation);
+    const tris = buildModel(model);
+    renderStats(model, tris);
+    // Remplir le sélecteur d'annotations
+    const sel = $('anno'); sel.innerHTML = '';
+    (model.annotations || ['Modèle 3D 1']).forEach((name, i) => {
+      const o = document.createElement('option'); o.value = i; o.textContent = name; if (i === annotation) o.selected = true; sel.appendChild(o);
+    });
+    sel.disabled = (model.annotations || []).length < 2;
+    msg(`${tris.toLocaleString('fr')} triangles`, 'ok');
+  } catch (e) {
+    msg(String(e), 'err');
+  }
+}
+
+$('file').addEventListener('change', async (ev) => {
+  const f = ev.target.files[0]; if (!f) return;
+  currentBytes = new Uint8Array(await f.arrayBuffer());
+  if (!has_3d(currentBytes)) { msg('Aucun flux 3D (PRC/U3D) dans ce PDF.', 'err'); return; }
+  load(currentBytes, 0);
+});
+$('anno').addEventListener('change', (ev) => { if (currentBytes) load(currentBytes, +ev.target.value); });
+
+await init();
+msg('prêt — glissez un PDF 3D', 'ok');
+</script>
+</body>
+</html>
