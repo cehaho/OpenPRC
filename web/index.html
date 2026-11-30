@@ -297,21 +297,38 @@ function idle() { $('charge').hidden = true; $('charge').classList.remove('atten
 // --- Three.js scene: created lazily (after the view is shown, not on a hidden
 // canvas) and tolerant of a browser without WebGL — decoding, stats and the
 // part tree still work; only the 3D preview is skipped. ---
-const canvas = $('vue');
+let view = $('vue');
 let renderer = null, scene = null, camera = null, controls = null, group = null, box = new THREE.Box3(), wire = false, no3d = false;
+
+function makeRenderer() {
+  // Give the canvas a real pixel size first — a 0×0 canvas can refuse a context.
+  view.width = view.clientWidth || 800; view.height = view.clientHeight || 560;
+  const opts = { antialias: true, failIfMajorPerformanceCaveat: false, powerPreference: 'default' };
+  try {
+    return new THREE.WebGLRenderer({ canvas: view, ...opts });
+  } catch (_) {
+    // The page's own <canvas> won't give a context: let Three.js use a fresh
+    // one (fixes the case where that specific element is in a bad state).
+    const r = new THREE.WebGLRenderer(opts);
+    r.domElement.id = 'vue';
+    view.replaceWith(r.domElement); view = r.domElement;
+    return r;
+  }
+}
 
 function initViewer() {
   if (renderer || no3d) return;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, failIfMajorPerformanceCaveat: false });
+    renderer = makeRenderer();
   } catch (e) {
     no3d = true;
-    log('WebGL unavailable — showing model data only (' + (e.message || e) + ').', 'err');
+    let fresh = false; try { const c = document.createElement('canvas'); fresh = !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (_) {}
+    log('No WebGL context: ' + (e.message || e) + ' · fresh-canvas WebGL=' + fresh + ' · WebGL2 API=' + !!window.WebGL2RenderingContext, 'err');
     return;
   }
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(45, 1, 0.01, 1e6);
-  controls = new OrbitControls(camera, canvas); controls.enableDamping = true;
+  controls = new OrbitControls(camera, view); controls.enableDamping = true;
   scene.add(new THREE.AmbientLight(0xffffff, 0.65));
   const key = new THREE.DirectionalLight(0xffffff, 1.0); key.position.set(1, 1, 1); scene.add(key);
   const fill = new THREE.DirectionalLight(0xffffff, 0.4); fill.position.set(-1, -0.5, -1); scene.add(fill);
@@ -320,8 +337,8 @@ function initViewer() {
 
 function resize() {
   if (!renderer) return;
-  const w = canvas.clientWidth, h = canvas.clientHeight || 560;
-  if (canvas.width !== w || canvas.height !== h) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+  const w = view.clientWidth, h = view.clientHeight || 560;
+  if (view.width !== w || view.height !== h) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 }
 
 function fit() {
