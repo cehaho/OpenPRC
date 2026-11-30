@@ -123,6 +123,22 @@
   #vue { display: block; width: 100%; height: 560px; border-radius: var(--radius);
          background: linear-gradient(#8795aa, #c3c8d2); cursor: default; touch-action: none; outline: none; }
   .plein { position: absolute; top: 8px; right: 8px; z-index: 2; }
+  /* View cube (top-left), OpenSW style — click a face to orient the model. */
+  #vue-cube { position: absolute; left: 12px; top: 12px; z-index: 2; }
+  .cube-scene { width: 92px; height: 92px; perspective: 520px; display: grid; place-items: center; }
+  #vue-cube-corps { width: 56px; height: 56px; position: relative; transform-style: preserve-3d;
+                    transform: rotateX(-22deg) rotateY(-35deg); }
+  #vue-cube-corps > div { position: absolute; inset: 0; display: grid; place-items: center; cursor: pointer;
+    font-size: 9px; font-weight: 700; letter-spacing: .01em; text-transform: uppercase;
+    color: #4a5160; background: rgba(246,247,249,.94); border: 1px solid #8a93a3; user-select: none;
+    transition: background .12s, color .12s; }
+  #vue-cube-corps > div:hover { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+  .c-face { transform: translateZ(28px); }
+  .c-arriere { transform: rotateY(180deg) translateZ(28px); }
+  .c-droite { transform: rotateY(90deg) translateZ(28px); }
+  .c-gauche { transform: rotateY(-90deg) translateZ(28px); }
+  .c-dessus { transform: rotateX(90deg) translateZ(28px); }
+  .c-dessous { transform: rotateX(-90deg) translateZ(28px); }
   .carte.pleine-page { position: fixed; inset: 0; z-index: 50; margin: 0; display: flex !important;
                        flex-direction: column; border-radius: 0; padding: var(--s3); }
   .carte.pleine-page .vue-cadre { flex: 1 1 auto; min-height: 0; }
@@ -207,6 +223,7 @@
         <section class="ruban-groupe" id="ruban-vue" hidden>
           <div class="ruban-titre">View</div>
           <div class="ruban-ligne">
+            <button class="icone-r" id="vue-iso" title="Isometric"><svg viewBox="0 0 24 24"><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9ZM4 7.5l8 4.5 8-4.5M12 12v9"/></svg></button>
             <button class="icone-r" id="vue-recadrer" title="Zoom to fit"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg></button>
             <button id="mode-fil" title="Wireframe">Wireframe</button>
             <button class="icone-r" id="vue-plein" title="Full page (Esc)"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg></button>
@@ -223,6 +240,14 @@
   <div id="espace">
     <div class="carte vue-cadre" id="vue-carte" hidden>
       <canvas id="vue"></canvas>
+      <div id="vue-cube"><div class="cube-scene"><div id="vue-cube-corps">
+        <div data-cube="face" class="c-face">Front</div>
+        <div data-cube="arriere" class="c-arriere">Back</div>
+        <div data-cube="droite" class="c-droite">Right</div>
+        <div data-cube="gauche" class="c-gauche">Left</div>
+        <div data-cube="dessus" class="c-dessus">Top</div>
+        <div data-cube="dessous" class="c-dessous">Bottom</div>
+      </div></div></div>
     </div>
 
     <div class="carte" id="fiche-carte">
@@ -261,20 +286,6 @@
       var last = document.getElementById('journal-dernier'); if (last) { last.textContent = String(msg); last.className = cls || 'err'; }
     }
     window.__toLog = toLog;
-    // Probe WebGL1 at the very start, both on a DETACHED canvas and on one
-    // ATTACHED + rendered in the page — some Firefox configs only grant WebGL
-    // to a canvas that is actually in the rendered DOM (OpenSW uses one).
-    function _probe(att) {
-      try {
-        var c = document.createElement('canvas'); c.width = 64; c.height = 64;
-        if (att && document.body) { c.style.cssText = 'position:fixed;left:-9999px;width:64px;height:64px'; document.body.appendChild(c); void c.offsetHeight; }
-        var g = c.getContext('webgl') || c.getContext('experimental-webgl');
-        if (att && c.parentNode) c.remove();
-        if (g && g.getExtension('WEBGL_lose_context')) g.getExtension('WEBGL_lose_context').loseContext();
-        return g ? 'OK' : 'null';
-      } catch (e) { return 'threw:' + e; }
-    }
-    toLog('WebGL1 @ page-start — detached=' + _probe(false) + ' attached=' + _probe(true), 'step');
     window.addEventListener('error', function (e) { toLog('Load error: ' + (e.message || (e.error && e.error.message) || e.filename || e)); });
     window.addEventListener('unhandledrejection', function (e) { toLog('Error: ' + ((e.reason && e.reason.message) || e.reason || e)); });
 
@@ -335,10 +346,10 @@ function initViewer() {
     renderer = makeRenderer();
   } catch (e) {
     no3d = true;
-    let diag = ''; try { diag = 'webgl1=' + !!document.createElement('canvas').getContext('webgl'); } catch (_) {}
-    log('No WebGL context: ' + (e.message || e) + ' · ' + diag, 'err');
+    log('3D preview unavailable (WebGL could not start in this browser).', 'err');
     return;
   }
+  renderer.setClearColor(0x000000, 0); // transparent → the CSS gradient shows through
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(45, 1, 0.01, 1e6);
   controls = new OrbitControls(camera, view); controls.enableDamping = true;
@@ -363,6 +374,23 @@ function fit() {
   camera.near = r / 100; camera.far = r * 100; camera.updateProjectionMatrix();
 }
 
+// Standard orientations, like OpenSW's view cube.
+function setView(name) {
+  if (!renderer || box.isEmpty()) return;
+  const c = box.getCenter(new THREE.Vector3());
+  const r = box.getSize(new THREE.Vector3()).length() / 2 || 1, d = r * 2.4;
+  const V = {
+    iso: [[1, 0.8, 1], [0, 1, 0]], face: [[0, 0, 1], [0, 1, 0]], arriere: [[0, 0, -1], [0, 1, 0]],
+    droite: [[1, 0, 0], [0, 1, 0]], gauche: [[-1, 0, 0], [0, 1, 0]],
+    dessus: [[0, 1, 0], [0, 0, -1]], dessous: [[0, -1, 0], [0, 0, 1]],
+  }[name] || [[1, 0.8, 1], [0, 1, 0]];
+  camera.up.set(V[1][0], V[1][1], V[1][2]);
+  controls.target.copy(c);
+  camera.position.copy(c).add(new THREE.Vector3(V[0][0], V[0][1], V[0][2]).setLength(d));
+  camera.near = r / 100; camera.far = r * 100; camera.updateProjectionMatrix();
+  controls.update();
+}
+
 function buildModel(model) {
   let tris = 0;
   for (const m of model.meshes || []) { if (m.visible !== false && m.indices?.length) tris += m.indices.length / 3; }
@@ -379,8 +407,16 @@ function buildModel(model) {
     const rgba = (m.colors && m.colors[0]) || [0.68, 0.70, 0.74, 1];
     const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(rgba[0], rgba[1], rgba[2]),
       metalness: 0.1, roughness: 0.65, side: THREE.DoubleSide, wireframe: wire,
-      transparent: rgba[3] < 1, opacity: rgba[3] ?? 1 });
+      transparent: rgba[3] < 1, opacity: rgba[3] ?? 1,
+      polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
     group.add(new THREE.Mesh(g, mat));
+    // CAD-style edges (face borders), like OpenSW.
+    if (!wire && m.edges?.length) {
+      const eg = new THREE.BufferGeometry();
+      eg.setAttribute('position', g.getAttribute('position'));
+      eg.setIndex(Array.from(m.edges));
+      group.add(new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: 0x1d1d1f })));
+    }
     g.computeBoundingBox(); box.union(g.boundingBox);
   }
   scene.add(group); fit(); return tris;
@@ -446,6 +482,8 @@ const depot = $('depot');
 ['dragleave', 'drop'].forEach(ev => depot.addEventListener(ev, () => depot.classList.remove('survol')));
 $('anno').addEventListener('change', (e) => { if (bytes) load(+e.target.value); });
 $('vue-recadrer').addEventListener('click', fit);
+$('vue-iso').addEventListener('click', () => setView('iso'));
+document.querySelectorAll('#vue-cube [data-cube]').forEach(el => el.addEventListener('click', () => setView(el.dataset.cube)));
 $('mode-fil').addEventListener('click', (e) => { wire = !wire; e.currentTarget.classList.toggle('choisi', wire); group?.traverse(o => { if (o.material) o.material.wireframe = wire; }); });
 $('vue-plein').addEventListener('click', () => { document.body.classList.toggle('pleine-page'); $('vue-carte').classList.toggle('pleine-page'); });
 addEventListener('keydown', (e) => { if (e.key === 'Escape') { document.body.classList.remove('pleine-page'); $('vue-carte').classList.remove('pleine-page'); } });
