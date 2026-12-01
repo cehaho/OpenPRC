@@ -441,7 +441,7 @@ function buildModel(model) {
       const eg = new THREE.BufferGeometry();
       eg.setAttribute('position', new THREE.Float32BufferAttribute(Float32Array.from(pos), 3));
       eg.setIndex(Array.from(m.edges));
-      group.add(new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: 0x1d1d1f })));
+      group.add(new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: 0x000000 })));
     }
     g.computeBoundingBox(); box.union(g.boundingBox);
   }
